@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>MSH Demo · <%= typeof heading === 'undefined' ? 'Lab & Hospital' : heading %></title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/"><span class="brandmark">✚</span><span>MSH <small>Management</small></span></a>
+  <span class="mode">SAMPLE DATA · DEMO</span>
+  <form method="post" action="/admin/logout" class="logout"><button type="submit">Sign out</button></form>
+</header>
+<div class="workspace">
+  <nav class="sidebar" aria-label="Main navigation">
+    <a href="/" class="navhome">⌂ &nbsp; Home</a>
+    <span class="navlabel">CLINICAL</span>
+    <a href="/registration">Patient registration</a><a href="/opd">OPD visits</a><a href="/ipd">IPD admissions</a>
+    <span class="navlabel">LABORATORY</span>
+    <a href="/dashboard">Dashboard</a><a href="/order">Test orders</a><a href="/order-dashboard">Order queue</a>
+    <a href="/test-record">Sample collection</a><a href="/samples">Sample tracker</a><a href="/results">Lab results</a><a href="/inventory">Inventory</a>
+    <span class="navlabel">OPERATIONS</span>
+    <a href="/pharmacy">Pharmacy</a><a href="/pharmacy/inventory">Medicines & suppliers</a>
+    <a href="/pharmacy/pos">Pharmacy POS</a><a href="/pharmacy/reports">Pharmacy reports</a>
+    <a href="/reports">Lab reports</a><a href="/reports/opd">OPD reports</a><a href="/reports/finance">Financial reports</a>
+    <a href="/admin">Administration</a>
+  </nav>
+  <main class="main">
+    <div class="demo-warning"><strong>Testing only.</strong> Synthetic data only. On Vercel, changes and uploaded files are temporary and may disappear between requests or deployments. Never enter real patient details.</div>

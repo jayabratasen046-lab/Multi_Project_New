@@ -1,0 +1,216 @@
+<%
+const labels = {
+  welcome:'Hospital & laboratory workspace',index:'Operations overview',registration:'Patient registration',
+  'admin-auth':'Administrator access',opd:'OPD queue & patient search','opd-visit-new':'Book an OPD visit',
+  'opd-visit':'OPD consultation','opd-visit-history':'Visit history','opd-bill':'OPD bill',
+  order:'Create test order','order-dashboard':'Test order queue','order-bill':'Test order bill',
+  admin:'Administration',patient:'Patient record',ipd:'IPD admissions','ipd-detail':'IPD admission detail',
+  'sample-collection':'Collect a lab sample',samples:'Sample tracking',results:'Laboratory results',
+  inventory:'Inventory management',pharmacy:'Pharmacy overview','pharmacy-inventory':'Pharmacy inventory',
+  'pharmacy-pos':'Pharmacy dispensing','pharmacy-receipt':'Pharmacy receipt',
+  'pharmacy-sales-report':'Pharmacy sales report',reports:'Laboratory reports',
+  'opd-reports':'OPD reports','finance-reports':'Finance report'
+};
+const gridConfig = {
+  registration:[['Recently registered patients','patients']],
+  opd:[['Patient search results','patients'],['Today’s queue','queue'],['Upcoming appointments','upcomingVisits']],
+  'opd-visit-history':[['Visits','visits']], 'opd-visit':[['Lab requests','pharmacyRequests']],
+  'order-dashboard':[['Test orders','orders']],admin:[['Patients','patients'],['Doctors','doctors'],['Lab tests','labTests'],['Inventory','inventory'],['Administrators','adminUsers'],['IPD admissions','ipdAdmissions']],
+  patient:[['Biobank records','biobankEntries'],['Test orders','orders'],['Samples','samples'],['Results','results'],['Admissions','ipdAdmissions']],
+  ipd:[['Admissions','admissions']], 'sample-collection':[['Eligible test orders','orders']],
+  samples:[['Tracked samples','samples']],results:[['Recorded results','results']],inventory:[['Stock items','inventory']],
+  'pharmacy-inventory':[['Medicine catalog','medicines'],['Available batches','batches'],['Suppliers','suppliers'],['Requisitions','requisitions'],['Purchase orders','purchaseOrders'],['Stock movements','movements']],
+  'pharmacy-pos':[['Dispensing catalog','catalog'],['Pending requests','pharmacyRequests']],
+  'pharmacy-sales-report':[['Sales','sales'],['Sold items','items'],['Returns','returns']],
+  'opd-reports':[['OPD activity','visits']], 'finance-reports':[['Financial entries','records']],
+  reports:[['Lab report entries','reports']]
+};
+const pageName = labels[pageType] || pageType;
+const toStr = val => val == null ? '—' : typeof val === 'object' ? JSON.stringify(val) : String(val);
+const uri = (key,r) => {
+  if ((key==='patients' || key==='patient') && r.id) return '/patient/'+r.id;
+  if ((key==='queue' || key==='upcomingVisits' || key==='visits') && r.id) return '/opd/'+r.id;
+  if (key==='ipdAdmissions' || key==='admissions') return '/ipd/'+r.id;
+  if (key==='orders' && r.id) return '/orders/'+r.id+'/bill';
+  if (key==='sales' && r.id) return '/pharmacy/sales/'+r.id;
+  return '';
+};
+const preferred = ['name','patient_name','sample_code','visit_code','admission_id','order_id','id','status','visit_date','date','created_at','doctor_name','test_name','test_type','patient_phone','category','quantity','amount','price','priority','billing_status','email','phone'];
+const sensitive = ['password_hash','prescription_scan_path'];
+const el = (key) => typeof locals !== 'undefined' && Object.prototype.hasOwnProperty.call(locals, key) ? locals[key] : undefined;
+%>
+<section class="page-heading">
+  <div><span class="eyebrow">MSH MANAGEMENT / SANDBOX</span><h1><%= pageName %></h1></div>
+  <a href="/dashboard" class="btn secondary">Dashboard ↗</a>
+</section>
+<% if (typeof msg !== 'undefined' && msg) { %><div class="notice"><%= msg %></div><% } %>
+<% if (typeof error !== 'undefined' && error) { %><div class="error"><%= error %></div><% } %>
+<% if (pageType==='welcome') { %>
+<div class="hero"><span class="eyebrow">CLINICAL WORKFLOW · SAMPLE DATA</span>
+<h2>A clearer view of your hospital operations.</h2>
+<p>Explore simulated patient registrations, outpatient and inpatient care, test orders, sample collection, results, pharmacy, and reporting. This interface was reconstructed because the original view files were missing from the repository.</p>
+<div class="actions"><a class="btn" href="/dashboard">Open dashboard</a><a class="btn secondary" href="/registration">Register a sample patient</a></div></div>
+<div class="quick-grid">
+  <a class="tile" href="/registration"><span>01</span><strong>Register a patient</strong><small>Patient index & profiles</small></a>
+  <a class="tile" href="/opd"><span>02</span><strong>Plan an OPD visit</strong><small>Walk-ins & appointments</small></a>
+  <a class="tile" href="/order"><span>03</span><strong>Order laboratory tests</strong><small>Billing & priorities</small></a>
+  <a class="tile" href="/test-record"><span>04</span><strong>Collect samples</strong><small>Track samples to results</small></a>
+</div>
+<% } %>
+<% if (pageType==='index') { %>
+<div class="stat-grid">
+<% for (const [k,v] of Object.entries(typeof stats !== 'undefined' ? stats : {})) { %>
+  <div class="stat"><span><%= k.replace(/([A-Z])/g,' $1').replace(/\b\w/g,t=>t.toUpperCase()) %></span><strong><%= v %></strong></div>
+<% } %>
+</div>
+<% for(const [title,key] of [['Recent samples','recentSamples'],['Recent lab results','recentResults'],['Recent activity','recentActivity']]) { %>
+<%- include('_table', { tableTitle:title, tableKey:key, records:el(key), uri, preferred, sensitive, toStr }) %>
+<% } %>
+<% } %>
+<% if (pageType==='registration') { %>
+<section class="panel"><h2>New patient <span class="muted">· fictitious data only</span></h2>
+<form action="/registration" method="post" class="form-grid">
+<label>First name<input name="first_name" required placeholder="e.g. Amina" maxlength="100"></label>
+<label>Last name<input name="last_name" required placeholder="e.g. Test" maxlength="100"></label>
+<label>Date of birth<input type="date" name="dob"></label>
+<label>Gender<select name="gender"><option>Female</option><option>Male</option><option>Other</option></select></label>
+<label>Phone<input name="phone" placeholder="0000000000"></label><label>Email<input type="email" name="email" placeholder="sample@example.test"></label>
+<div class="form-actions"><button class="btn">Save patient</button></div></form></section>
+<% } %>
+<% if (pageType==='opd') { %>
+<form method="get" action="/opd" class="inline-search"><input name="search" placeholder="Search sample patients by name or phone" value="<%= typeof search !== 'undefined' ? search : '' %>"><button>Search patients</button></form>
+<p class="hint">Choose a patient below to create an OPD visit. <a href="/registration">Need another test patient?</a></p>
+<% if (typeof patients !== 'undefined' && patients.length) { %><section class="panel"><h2>Book a visit</h2><div class="link-list">
+<% patients.forEach(p => { %><a href="/opd/visits/new?patient_id=<%= p.id %>"><span><strong><%= p.name %></strong><small><%= p.uhid %> · <%= p.phone || 'No phone' %></small></span><span class="arrow">Create visit ↗</span></a><% }); %></div></section><% } %>
+<% } %>
+<% if (pageType==='opd-visit-new') { %>
+<section class="panel"><p>Patient: <strong><%= patient.name %> (<%= patient.uhid %>)</strong></p>
+<form method="post" action="/opd/visits" class="form-grid">
+<input type="hidden" name="patient_id" value="<%= patient.id %>">
+<label>Doctor<select name="doctor_id" required><% doctors.forEach(d=>{ %><option value="<%=d.id%>"><%=d.name%> — <%=d.specialty||''%></option><% }) %></select></label>
+<label>Visit type<select name="visit_type" id="visit-type"><option>Walk-in</option><option>Appointment</option></select></label>
+<label>Appointment time (for appointments)<input type="datetime-local" name="appointment_at"></label>
+<label>Consultation fee (₹)<input type="number" min="0" name="consultation_fee" value="250" required></label>
+<label>Fee status<select name="fee_status"><option>Pending</option><option>Paid</option><option>Waived</option></select></label>
+<label>Payment mode<select name="payment_mode"><option>Cash</option><option>UPI</option><option>Card</option></select></label>
+<label class="full">Chief complaint<textarea name="chief_complaint" placeholder="Fictitious symptoms for testing"></textarea></label>
+<div class="form-actions"><button class="btn">Book OPD visit</button></div></form></section>
+<% } %>
+<% if (pageType==='order') { %>
+<% if (typeof createdOrder !== 'undefined' && createdOrder) { %><div class="notice">Order #<%=createdOrder.id%> created for <%=createdOrder.patient_name%>. <a href="/orders/<%=createdOrder.id%>/bill">View bill</a> · <a href="/test-record?order_id=<%= createdOrder.id %>">Collect sample</a></div><% } %>
+<section class="panel"><h2>Request lab tests</h2><form method="post" action="/order" class="form-grid">
+<label>Patient<select name="patient_id" required><% (typeof patients!=='undefined'?patients:[]).forEach(p=>{ %><option value="<%=p.id%>"><%=p.name%> (ID <%=p.id%>)</option><% }) %></select></label>
+<label>Doctor<select name="doctor_id" required><% (typeof doctors!=='undefined'?doctors:[]).forEach(d=>{ %><option value="<%=d.id%>"><%=d.name%></option><% }) %></select></label>
+<label class="full">Tests (select up to 25; hold Ctrl/Cmd for multiple)<select name="test_names" multiple size="7" required><% (typeof labTests!=='undefined'?labTests:[]).forEach(t=>{ %><option value="<%=t.name%>"><%=t.name%> — ₹<%=t.price%></option><% }) %></select></label>
+<label>Priority<select name="priority"><option>Routine</option><option>Urgent</option><option>STAT</option></select></label>
+<label>Billing status<select name="billing_status"><option>Unpaid</option><option>Paid</option></select></label>
+<label>Payment method<select name="payment_mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Online</option></select></label>
+<label>Discount (%)<input name="discount" type="number" min="0" max="100" value="0"></label>
+<label class="full">Remarks<textarea name="notes"></textarea></label>
+<div class="form-actions"><button class="btn">Save test order</button></div></form></section>
+<% } %>
+<% if (pageType==='sample-collection') { %>
+<% if (typeof collectedSample !== 'undefined' && collectedSample) { %><div class="notice">Sample <strong><%=collectedSample.sample_code%></strong> recorded successfully.</div><% } %>
+<section class="panel"><h2>Collect a sample</h2><form action="/test-record" method="post" class="form-grid">
+<label class="full">Lab order<select name="order_id" required><% (typeof orders!=='undefined'?orders:[]).forEach(o=>{ %><option value="<%=o.id%>" <%= Number(typeof selectedOrderId!=='undefined'?selectedOrderId:0)===Number(o.id)?'selected':'' %>>Order <%=o.id%> · <%=o.patient_name%> · <%=o.test_names ? o.test_names.join(', ') : o.notes%></option><% }) %></select></label>
+<label>Sample code<input name="sample_code" placeholder="SAMPLE-DEMO-1001" required></label>
+<label>Collector<input name="collector" placeholder="Demo technician" required></label>
+<label>Priority<select name="priority"><option>Routine</option><option>Urgent</option><option>STAT</option></select></label>
+<label>Barcode (optional)<input name="barcode"></label>
+<label class="full">Notes<textarea name="notes"></textarea></label>
+<div class="form-actions"><button class="btn">Record collection</button></div></form></section>
+<% } %>
+<% if (pageType==='results') { %>
+<section class="panel"><h2>Record a laboratory result</h2><form action="/results" method="post" class="form-grid">
+<label>Sample<select name="sample_id" required><% (typeof samples!=='undefined'?samples:[]).forEach(s=>{ %><option value="<%=s.id%>"><%=s.sample_code%> — <%=s.patient_name%></option><% }) %></select></label>
+<label>Test name<input name="test_name" placeholder="CBC" required></label>
+<label>Value / result<input name="result" required placeholder="Within reference range"></label>
+<label>Unit<input name="unit" placeholder="g/dL"></label>
+<label>Method<input name="method" placeholder="Automated"></label>
+<label>Status<select name="status"><option>Pending</option><option>Verified</option></select></label>
+<label>Verified by<input name="verified_by" placeholder="Demo doctor"></label>
+<div class="form-actions"><button class="btn">Save result</button></div></form></section>
+<% } %>
+<% if (pageType==='inventory') { %>
+<section class="panel"><h2>Add stock item</h2><form method="post" action="/inventory" class="form-grid">
+<label>Item name<input name="item_name" required></label><label>Category<input name="category" value="Consumables" required></label>
+<label>Quantity<input name="quantity" type="number" value="100" min="0" required></label>
+<label>Unit<input name="unit" value="units" required></label><label>Alert level<input type="number" name="alert_level" value="20" min="0"></label>
+<label>Supplier<input name="supplier" value="Demo Supplier"></label><label>Storage location<input name="location" value="Demo shelf"></label>
+<label>Expiry date<input name="expiry_date" type="date"></label><div class="form-actions"><button class="btn">Add item</button></div></form></section>
+<% } %>
+<% if (pageType==='admin') { %>
+<section class="panel"><h2>Quick administration</h2><p class="hint">Use these links and the records below. Advanced configuration retains its backend routes, but the original administration screens were not provided.</p>
+<div class="actions"><a class="btn secondary" href="/registration">New patient</a><a class="btn secondary" href="/opd">OPD</a><a class="btn secondary" href="/ipd">IPD</a><a class="btn secondary" href="/pharmacy/inventory">Pharmacy items</a></div></section>
+<div class="duo"><section class="panel"><h2>Add a doctor</h2><form method="post" action="/admin" class="form-grid compact"><input type="hidden" name="action" value="createDoctor"><label>Full name<input name="name" required></label><label>Specialty<input name="specialty" required></label><label>Phone<input name="phone"></label><label>Email<input type="email" name="email"></label><div class="form-actions"><button class="btn">Save doctor</button></div></form></section>
+<section class="panel"><h2>Add a laboratory test</h2><form method="post" action="/admin" class="form-grid compact"><input type="hidden" name="action" value="createLabTest"><label>Test name<input name="name" required></label><label>Price (₹)<input type="number" name="price" min="0" value="300" required></label><label class="full">Description<input name="description"></label><div class="form-actions"><button class="btn">Save test</button></div></form></section></div>
+<% } %>
+<% if (pageType==='ipd') { %>
+<section class="panel"><h2>Admit a test patient</h2><form action="/ipd/admissions" method="post" class="form-grid">
+<label>Patient<select name="patient_id" required><% (typeof patients!=='undefined'?patients:[]).forEach(p=>{ %><option value="<%=p.id%>"><%=p.name%></option><% })%></select></label>
+<label>Doctor<select name="doctor_id"><% (typeof doctors!=='undefined'?doctors:[]).forEach(d=>{ %><option value="<%=d.id%>"><%=d.name%></option><% })%></select></label>
+<label>Ward<select name="ward"><% (typeof IPD_WARDS!=='undefined'?IPD_WARDS:[]).forEach(w=>{ %><option><%=w%></option><% }) %></select></label>
+<label>Bed number<input name="bed_number" placeholder="Bed 01"></label>
+<label>Admission reason<textarea name="chief_complaint"></textarea></label>
+<div class="form-actions"><button class="btn">Admit patient</button></div></form></section>
+<% } %>
+<% if (pageType==='pharmacy') { %>
+<% if(typeof stats!=='undefined'){ %><div class="stat-grid"><%Object.entries(stats).forEach(([key,val])=>{%><div class="stat"><span><%=key%></span><strong><%=val%></strong></div><%})%></div><%}%>
+<div class="quick-grid"><a class="tile" href="/pharmacy/inventory"><strong>Medicine catalog</strong><small>Add medicines & batches</small></a><a class="tile" href="/pharmacy/pos"><strong>Dispensing</strong><small>Test counter sales</small></a><a class="tile" href="/pharmacy/reports"><strong>Sales report</strong><small>View sandbox transactions</small></a></div>
+<% } %>
+<% if (pageType==='pharmacy-inventory') { %>
+<div class="duo">
+<section class="panel" id="medicines"><h2>Add medicine</h2><form action="/pharmacy/medicines" method="post" class="form-grid compact"><label>Name<input name="name" required></label><label>Generic name<input name="generic_name"></label><label>Strength<input name="strength"></label><label>Form<input name="dosage_form" placeholder="Tablet"></label><label>Manufacturer<input name="manufacturer"></label><label>Unit<input name="unit" value="tablets"></label><label>Reorder level<input name="reorder_level" type="number" value="10"></label><div class="form-actions"><button class="btn">Save medicine</button></div></form></section>
+<section class="panel" id="suppliers"><h2>Add supplier</h2><form action="/pharmacy/suppliers" method="post" class="form-grid compact"><label>Company<input name="name" required></label><label>Contact<input name="contact_person"></label><label>Phone<input name="phone"></label><label>Email<input name="email" type="email"></label><div class="form-actions"><button class="btn">Save supplier</button></div></form></section>
+</div>
+<% } %>
+<% if (pageType==='pharmacy-pos') { %>
+<div class="notice">The full dispensing cart interface was missing in the original repository. You can inspect the catalog and pending requests below; dispensing operations are not reconstructed here.</div>
+<% } %>
+<% if (pageType==='opd-visit' && typeof bundle!=='undefined') { %>
+<%- include('_record', { caption:'Consultation details', record:bundle.visit, toStr }) %>
+<div class="actions"><a class="btn secondary" href="/opd/<%=bundle.visit.id%>/bill">OPD bill</a><a class="btn secondary" href="/opd/patients/<%=bundle.visit.patient_id%>/visits">Visit history</a></div>
+<% const v=bundle.visit; %>
+<% if (v.status==='Scheduled') { %><section class="panel"><h2>Appointment check-in</h2><p class="hint">Available on the appointment date.</p><form method="post" action="/opd/<%=v.id%>/check-in"><button class="btn">Check in patient</button></form></section><% } %>
+<% if (v.status==='Waiting') { %><section class="panel"><h2>Pre-consultation</h2><form method="post" action="/opd/<%=v.id%>/start-assessment"><button class="btn">Start assessment</button></form></section><% } %>
+<% if (v.status==='Assessment') { %><section class="panel"><h2>Record assessment</h2><form method="post" action="/opd/<%=v.id%>/assessment" class="form-grid"><label>Temperature °C<input name="temperature_c" type="number" min="25" step=".1"></label><label>Pulse (bpm)<input name="pulse_bpm" type="number" min="0" max="300"></label><label>Blood pressure<input name="blood_pressure" placeholder="120/80"></label><label>SpO₂ %<input name="spo2_percent" type="number" min="0" max="100"></label><label class="full">Assessment notes<textarea name="assessment_notes"></textarea></label><div class="form-actions"><button class="btn">Save and begin consultation</button></div></form></section><% } %>
+<% if (v.status==='Consultation' || v.status==='Completed') { %>
+<section class="panel" id="consultation"><h2>Consultation <span class="muted">· sample workflow</span></h2><form method="post" action="/opd/<%=v.id%>/consultation" class="form-grid"><% if(v.status==='Completed') { %><input type="hidden" name="edit_mode" value="1"><% } %><label class="full">Diagnosis<input name="diagnosis" value="<%=v.diagnosis||''%>"></label><label class="full">Consultation notes<textarea name="consultation_notes"><%=v.consultation_notes||''%></textarea></label><div class="form-actions"><button class="btn">Save consultation</button></div></form></section>
+<% } %>
+<% } %>
+<% if (pageType==='ipd-detail' && typeof bundle!=='undefined') { %>
+<%- include('_record', { caption:'Admission details', record:bundle.admission, toStr }) %>
+<div class="duo"><section class="panel"><h2>Doctor assessment</h2><form method="post" action="/ipd/<%=bundle.admission.id%>/assessment" class="form-grid compact"><label class="full">Assessment<textarea name="doctor_assessment"><%=bundle.admission.doctor_assessment||''%></textarea></label><label class="full">Treatment plan<textarea name="treatment_plan"><%=bundle.admission.treatment_plan||''%></textarea></label><div class="form-actions"><button class="btn">Save assessment</button></div></form></section>
+<section class="panel"><h2>Add a charge</h2><form method="post" action="/ipd/<%=bundle.admission.id%>/orders" class="form-grid compact"><label>Department<select name="department"><% (typeof IPD_DEPARTMENTS!=='undefined'?IPD_DEPARTMENTS:['Pathology','Radiology','Pharmacy']).forEach(d=>{%><option><%=d%></option><%})%></select></label><label>Service<input name="service_name" required></label><label>Amount ₹<input name="amount" type="number" min="0" value="200"></label><label>Status<select name="status"><option>Pending</option><option>Posted</option></select></label><label class="full">Description<input name="description"></label><div class="form-actions"><button class="btn">Add charge</button></div></form></section>
+<section class="panel"><h2>Record a sample payment</h2><form method="post" action="/ipd/<%=bundle.admission.id%>/payment" class="form-grid compact"><label>Type<select name="payment_type"><option>Advance</option><option>Settlement</option><option>TPA</option><option>Refund</option></select></label><label>Amount ₹<input name="amount" type="number" min="1" value="500" required></label><label>Mode<select name="payment_mode"><option>Cash</option><option>UPI</option><option>Card</option></select></label><label>Reference<input name="reference"></label><div class="form-actions"><button class="btn">Save payment</button></div></form></section></div>
+<% for (const [title,key] of [['Charges','charges'],['Payments','payments'],['Daily charts','dailyCharts']]){ %><%- include('_table',{tableTitle:title,tableKey:key,records:bundle[key],uri,preferred,sensitive,toStr}) %><% } %>
+<% } %>
+<% if (pageType==='patient' && typeof patient!=='undefined') { %>
+<%- include('_record', {caption:'Patient overview',record:patient,toStr}) %>
+<div class="actions"><a class="btn secondary" href="/opd/visits/new?patient_id=<%=patient.id%>">New OPD visit</a><a class="btn secondary" href="/opd/patients/<%=patient.id%>/visits">Visit history</a></div>
+<% } %>
+<% if (pageType==='opd-visit-history' && typeof patient!=='undefined') { %>
+<p class="hint">Visit history for <strong><%=patient.name%></strong></p>
+<% } %>
+<% if (pageType==='opd-bill' && typeof visit!=='undefined') { %><%- include('_record',{caption:'Consultation bill',record:visit,toStr}) %><button class="btn secondary" onclick="window.print()">Print bill</button><% } %>
+<% if (pageType==='order-bill' && typeof order!=='undefined') { %><%- include('_record',{caption:'Order information',record:order,toStr}) %>
+<% if(typeof items!=='undefined'){%><%-include('_table',{tableTitle:'Bill items',tableKey:'items',records:items,uri,preferred,sensitive,toStr})%><div class="panel"><h2>Payable: ₹<%=payableAmount%></h2><p>Subtotal ₹<%=subtotal%> · Discount ₹<%=discountAmount%></p></div><% } %>
+<button class="btn secondary" onclick="window.print()">Print order bill</button><% } %>
+<% if (pageType==='pharmacy-receipt' && typeof sale!=='undefined') { %><%-include('_record',{caption:'Sale details',record:sale,toStr})%>
+<%-include('_table',{tableTitle:'Items dispensed',tableKey:'items',records:typeof items!=='undefined'?items:[],uri,preferred,sensitive,toStr})%><% } %>
+<% if (pageType==='reports' && typeof landing!=='undefined' && landing) { %>
+<div class="quick-grid"><a class="tile" href="/reports?category=lab"><strong>Lab reports</strong></a><a class="tile" href="/reports/opd"><strong>Outpatient reports</strong></a><a class="tile" href="/reports/finance"><strong>Financial reports</strong></a></div>
+<% } %>
+<% if (pageType==='admin-auth') { %>
+<section class="panel auth-panel"><h2><%= setup ? 'Create administrator' : 'Sign in' %></h2>
+<% if(typeof error!=='undefined' && error){%><div class="error"><%=error%></div><%}%>
+<form action="<%=setup?'/admin/setup':'/admin/login'%>" method="post" class="form-grid">
+<% if(setup){%><label class="full">Name<input name="name" value="<%=typeof name!=='undefined'?name:''%>" required></label><%}%>
+<label class="full">Email<input name="email" type="email" value="<%=typeof email!=='undefined'?email:''%>" required autocomplete="username"></label>
+<label class="full">Password<input type="password" name="password" minlength="12" required autocomplete="<%=setup?'new-password':'current-password'%>"></label>
+<% if(setup){%><label class="full">Confirm password<input type="password" name="confirm_password" minlength="12" required></label><%}%>
+<div class="form-actions"><button class="btn"><%=setup?'Create administrator':'Sign in'%></button></div></form></section>
+<% } %>
+<% for (const [title,key] of (gridConfig[pageType]||[])) { %>
+  <%- include('_table', {tableTitle:title,tableKey:key,records:el(key),uri,preferred,sensitive,toStr}) %>
+<% } %>
