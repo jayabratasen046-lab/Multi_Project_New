@@ -16,6 +16,26 @@ const {
 } = require('./prescription-ocr');
 
 const app = express();
+// Express 4 does not catch rejected promises from async handlers, so one failed
+// query would crash the whole process. Route them to the error handler instead.
+for (const method of ['get', 'post', 'put', 'patch', 'delete', 'all', 'use']) {
+  const original = app[method].bind(app);
+  app[method] = (...args) => {
+    if (method === 'get' && args.length === 1) return original(...args);
+    return original(...args.map((handler) => (
+      typeof handler === 'function' && handler.length < 4
+        ? function asyncSafeHandler(req, res, next) {
+          try {
+            const outcome = handler.call(this, req, res, next);
+            if (outcome && typeof outcome.catch === 'function') outcome.catch(next);
+          } catch (error) {
+            next(error);
+          }
+        }
+        : handler
+    )));
+  };
+}
 const httpServer = http.createServer(app);
 const io = new Server(httpServer, { cors: { origin: '*' } });
 const PORT = process.env.PORT || 3000;
@@ -4117,6 +4137,14 @@ app.post('/samples', async (req, res) => {
   const { order_id, sample_code, patient_name, test_type, collector, notes } = req.body;
   const priority = req.body.priority || 'Routine';
   const status = req.body.status || 'Received';
+  const orderId = Number(order_id);
+  if (!Number.isInteger(orderId) || orderId < 1 || !String(sample_code || '').trim()) {
+    return res.status(400).send('Select a lab order and enter a sample code');
+  }
+  const [linkedOrder] = await query('SELECT id FROM orders WHERE id = ?', [orderId]);
+  if (!linkedOrder) return res.status(400).send('The selected lab order does not exist');
+  const [duplicateSample] = await query('SELECT id FROM samples WHERE sample_code = ?', [String(sample_code).trim()]);
+  if (duplicateSample) return res.status(409).send('A sample with this code already exists');
   const result = await run(
     `INSERT INTO samples (order_id, sample_code, patient_name, test_type, priority, collector, status, notes)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -4159,10 +4187,21 @@ app.get('/results', async (req, res) => {
 app.post('/results', async (req, res) => {
   const { sample_id, test_name, method, result, unit, verified_by } = req.body;
   const status = req.body.status || 'Pending';
+  const sampleId = Number(sample_id);
+  if (!Number.isInteger(sampleId) || sampleId < 1 || !String(test_name || '').trim() || !String(result || '').trim()) {
+    return res.status(400).send('Select a sample and enter the test name and result');
+  }
+  if (!['Pending', 'Verified'].includes(status)) return res.status(400).send('Result status must be Pending or Verified');
+  if (status === 'Verified' && !String(verified_by || '').trim()) {
+    return res.status(400).send('Enter who verified the result before marking it Verified');
+  }
+  const [existingSample] = await query('SELECT id FROM samples WHERE id = ?', [sampleId]);
+  if (!existingSample) return res.status(400).send('The selected sample does not exist');
+  const isVerified = status === 'Verified';
   const resultData = await run(
     `INSERT INTO results (sample_id, test_name, method, result, unit, status, verified_by, verified_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-    [sample_id, test_name, method, result, unit, status, verified_by]
+     VALUES (?, ?, ?, ?, ?, ?, ?, ${isVerified ? 'CURRENT_TIMESTAMP' : 'NULL'})`,
+    [sampleId, test_name, method, result, unit, status, isVerified ? verified_by : null]
   );
   const [sample] = await query('SELECT sample_code, patient_name FROM samples WHERE id = ?', [sample_id]);
   const statusLabel = status;
@@ -5668,3 +5707,12 @@ if (!DEMO_SERVERLESS) biobankCheckInterval = setInterval(async () => {
   }
 }, 1000 * 60 * 60);
 if (biobankCheckInterval) biobankCheckInterval.unref();
+
+app.use((error, req, res, _next) => {
+  console.error(`Request failed: ${req.method} ${req.originalUrl}`, error);
+  if (res.headersSent) return res.end();
+  const isConstraint = error && error.code === 'SQLITE_CONSTRAINT';
+  res.status(isConstraint ? 400 : 500).send(isConstraint
+    ? 'The request could not be saved because required or linked information is missing or duplicated.'
+    : 'Something went wrong while processing this request. Please try again.');
+});

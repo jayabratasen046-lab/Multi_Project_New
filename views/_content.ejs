@@ -165,7 +165,68 @@ const el = (key) => typeof locals !== 'undefined' && Object.prototype.hasOwnProp
 </div>
 <% } %>
 <% if (pageType==='pharmacy-pos') { %>
-<div class="notice">The full dispensing cart interface was missing in the original repository. You can inspect the catalog and pending requests below; dispensing operations are not reconstructed here.</div>
+<% const posCatalog = typeof catalog!=='undefined' ? catalog : []; const posOpd = typeof opdVisits!=='undefined' ? opdVisits : []; const posIpd = typeof ipdAdmissions!=='undefined' ? ipdAdmissions : []; const posRequests = typeof pharmacyRequests!=='undefined' ? pharmacyRequests : []; const posLinked = sourceType!=='COUNTER' && sourceRecord; %>
+<% if (typeof error!=='undefined' && error) { %><div class="notice" role="alert"><%= error %></div><% } %>
+<% if (typeof sourceError!=='undefined' && sourceError) { %><div class="notice" role="alert"><%= sourceError %></div><% } %>
+<section class="panel"><h2>Sale type</h2>
+<div class="actions"><a class="btn <%= sourceType==='COUNTER' ? '' : 'secondary' %>" href="/pharmacy/pos">Counter sale</a></div>
+<div class="duo">
+<form method="get" action="/pharmacy/pos" class="form-grid compact"><input type="hidden" name="source_type" value="OPD"><label class="full">OPD visit with pending prescriptions<select name="source_id" required <%= posOpd.length ? '' : 'disabled' %>><% if (!posOpd.length) { %><option value="">No pending OPD prescriptions</option><% } %><% posOpd.forEach(v=>{ %><option value="<%=v.id%>" <%= sourceType==='OPD' && String(sourceId)===String(v.id) ? 'selected' : '' %>><%=v.visit_code%> · <%=v.patient_name%> (<%=v.uhid%>) · <%=v.doctor_name%></option><% }) %></select></label><div class="form-actions"><button class="btn secondary" <%= posOpd.length ? '' : 'disabled' %>>Load OPD prescription</button></div></form>
+<form method="get" action="/pharmacy/pos" class="form-grid compact"><input type="hidden" name="source_type" value="IPD"><label class="full">IPD admission with pending indents<select name="source_id" required <%= posIpd.length ? '' : 'disabled' %>><% if (!posIpd.length) { %><option value="">No pending IPD indents</option><% } %><% posIpd.forEach(a=>{ %><option value="<%=a.id%>" <%= sourceType==='IPD' && String(sourceId)===String(a.id) ? 'selected' : '' %>><%=a.admission_id%> · <%=a.patient_name%> (<%=a.uhid%>)</option><% }) %></select></label><div class="form-actions"><button class="btn secondary" <%= posIpd.length ? '' : 'disabled' %>>Load IPD indent</button></div></form>
+</div></section>
+<% if (sourceType==='COUNTER' || posLinked) { %>
+<section class="panel"><h2><%= posLinked ? `Dispense for ${sourceRecord.patient_name}` : 'New counter sale' %></h2>
+<% if (posLinked) { %><p class="hint"><%= sourceRecord.uhid %> · <%= sourceType %> <%= sourceRecord.visit_code || sourceRecord.admission_id %><%= sourceRecord.doctor_name ? ` · ${sourceRecord.doctor_name}` : '' %></p><% } %>
+<form method="post" action="/pharmacy/pos" class="form-grid" id="pos-form">
+<input type="hidden" name="source_type" value="<%= sourceType %>"><input type="hidden" name="source_id" value="<%= posLinked ? sourceRecord.id : '' %>">
+<% if (!posLinked) { %>
+<label>Customer name<input name="customer_name" required maxlength="120" autocomplete="name"></label>
+<label>Customer phone<input name="customer_phone" maxlength="40" inputmode="tel" autocomplete="tel"></label>
+<fieldset class="full pos-lines"><legend>Medicines</legend>
+<div id="pos-line-list">
+<div class="pos-line form-grid compact"><label>Medicine<select name="medicine_id" required><option value="">Select a medicine</option><% posCatalog.forEach(m=>{ %><option value="<%=m.id%>" <%= Number(m.available_quantity) > 0 ? '' : 'disabled' %>><%=m.name%><%= m.strength ? ` ${m.strength}` : '' %> · <%= Number(m.available_quantity) %> in stock<%= m.next_mrp != null ? ` · MRP ₹${Number(m.next_mrp).toFixed(2)}` : '' %></option><% }) %></select></label><label>Quantity<input name="quantity" type="number" min="1" max="10000" step="1" value="1" required></label><div class="form-actions"><button type="button" class="btn secondary pos-remove-line">Remove</button></div></div>
+</div>
+<div class="actions"><button type="button" class="btn secondary" id="pos-add-line">Add another medicine</button></div>
+</fieldset>
+<% } else if (posRequests.length) { %>
+<fieldset class="full pos-lines"><legend>Outstanding prescription items</legend>
+<% posRequests.forEach(r=>{ const remaining = Number(r.quantity_remaining); const available = Number(r.available_quantity); %>
+<div class="pos-line form-grid compact"><input type="hidden" name="medicine_id" value="<%=r.medicine_id%>"><input type="hidden" name="request_id" value="<%=r.id%>"><label><%=r.medicine_name%><%= r.strength ? ` ${r.strength}` : '' %> · <%= remaining %> remaining · <%= available %> in stock<input name="quantity" type="number" min="0" max="<%= remaining %>" step="1" value="<%= Math.min(remaining, available) %>" required></label></div>
+<% }) %>
+<p class="hint">Set a quantity to 0 to skip an item for now.</p>
+</fieldset>
+<% } else { %><p class="hint full">This patient has no outstanding prescription items.</p><% } %>
+<label>Payment mode<select name="payment_mode" required><option>Cash</option><option>UPI</option><option>Card</option><% if (posLinked) { %><option>Approved credit</option><% } %></select></label>
+<label>Discount %<input name="discount_percent" type="number" min="0" max="100" step="0.01" value="0"></label>
+<label>Tax %<input name="tax_percent" type="number" min="0" max="100" step="0.01" value="0"></label>
+<label class="full"><span><input type="checkbox" name="allow_partial" value="1"> Allow partial fulfilment when stock is short</span></label>
+<div class="form-actions"><button class="btn" <%= posLinked && !posRequests.length ? 'disabled' : '' %>>Complete sale</button></div>
+</form></section>
+<% if (!posLinked) { %>
+<script>
+(() => {
+  const list = document.getElementById('pos-line-list');
+  const template = list.querySelector('.pos-line').cloneNode(true);
+  const syncRemoveButtons = () => {
+    const lines = list.querySelectorAll('.pos-line');
+    lines.forEach((line) => { line.querySelector('.pos-remove-line').disabled = lines.length === 1; });
+  };
+  document.getElementById('pos-add-line').addEventListener('click', () => {
+    if (list.children.length >= 40) return;
+    const line = template.cloneNode(true);
+    list.appendChild(line);
+    line.querySelector('select').focus();
+    syncRemoveButtons();
+  });
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('.pos-remove-line');
+    if (button && list.children.length > 1) { button.closest('.pos-line').remove(); syncRemoveButtons(); }
+  });
+  syncRemoveButtons();
+})();
+</script>
+<% } %>
+<% } %>
 <% } %>
 <% if (pageType==='opd-visit' && typeof bundle!=='undefined') { %>
 <%- include('_record', { caption:'Consultation details', record:bundle.visit, toStr }) %>
