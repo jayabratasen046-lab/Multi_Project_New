@@ -1,0 +1,4 @@
+<section class="panel"><h2><%=caption%></h2><dl class="detail-list">
+<% Object.entries(record||{}).filter(([k])=>!['password_hash','prescription_scan_path'].includes(k)).forEach(([key,val])=>{%>
+<dt><%=key.replace(/_/g,' ')%></dt><dd><%=toStr(val).slice(0,500)%></dd>
+<%})%></dl></section>

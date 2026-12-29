@@ -1,0 +1,12 @@
+<%
+const safeRecords=Array.isArray(records)?records:[];
+const keys=safeRecords.length ? Object.keys(safeRecords[0]).filter(k=>!sensitive.includes(k)) : [];
+const selected=[...preferred.filter(k=>keys.includes(k)),...keys.filter(k=>!preferred.includes(k))].slice(0,8);
+%>
+<section class="panel table-panel"><div class="panel-title"><h2><%=tableTitle%></h2><span class="count"><%=safeRecords.length%> items</span></div>
+<% if (!safeRecords.length) { %><p class="empty">No records to display yet.</p><% } else { %>
+<div class="table-scroll"><table><thead><tr><%selected.forEach(key=>{%><th><%=key.replace(/_/g,' ')%></th><%})%><th>View</th></tr></thead><tbody>
+<% safeRecords.slice(0,50).forEach(r=>{%><tr><%selected.forEach(k=>{%><td title="<%=toStr(r[k])%>"><%=toStr(r[k]).slice(0,90)%></td><%})%><td><% if(uri(tableKey,r)){%><a href="<%=uri(tableKey,r)%>">Open ↗</a><%}else{%><span class="muted">—</span><%}%></td></tr><%})%>
+</tbody></table></div>
+<% if (safeRecords.length>50) { %><p class="hint">Showing the first 50 records.</p><% } %>
+<% } %></section>

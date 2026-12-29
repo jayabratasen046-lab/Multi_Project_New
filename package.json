@@ -1,0 +1,26 @@
+{
+  "name": "msh-management",
+  "version": "1.0.0",
+  "description": "MSH Management sample-data demo adapted for Vercel Functions",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev:embedded": "EMBEDDED_PREVIEW=1 node server.js",
+    "check": "node --check server.js && node --check prescription-ocr.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "multer": "^2.5.0",
+    "nodemailer": "^8.0.10",
+    "pdf-to-img": "^7.0.2",
+    "socket.io": "^4.7.2",
+    "sqlite3": "^5.1.6",
+    "tesseract.js": "^7.0.0"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
